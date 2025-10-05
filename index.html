@@ -1,0 +1,799 @@
+
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Labour Welfare Fund Board - Financial Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Warm Neutrals -->
+    <!-- Application Structure Plan: A tab-based SPA dashboard is chosen for optimal usability. This structure segments the complex financial information into logical, digestible views: 1) A high-level 'Dashboard Overview' for quick insights, 2) An 'Interactive Fund Flow' to visually explain the unique money trail, 3) a 'Digital Cashbook' to explore detailed transactions by account and month, and 4) a 'Reports & Budget' section to demonstrate analytical capabilities. This non-linear approach empowers users to explore information based on their specific tasks (e.g., a board member might focus on the overview, while an accountant uses the cashbook), making the dense report content far more accessible than a linear document. -->
+    <!-- Visualization & Content Choices: 
+        - Report Info: Overall financial health -> Goal: Inform -> Viz: KPI Cards (HTML/CSS) & Donut Charts (Chart.js) -> Interaction: Hover for details, time-period filter, and new click-to-view-details modals for total income, total expenditure, and total balance. -> Justification: Provides an immediate, scannable summary with detailed breakdowns on demand, improving data transparency and usability.
+        - Report Info: Complex fund movement -> Goal: Organize/Explain -> Viz: Interactive Flowchart (HTML/CSS) -> Interaction: Click on account nodes to see details -> Justification: Visually decodes the multi-step fund transfer process, which is difficult to grasp from text alone.
+        - Report Info: 6-entry cashbook with reconciliation -> Goal: Organize/Explore -> Viz: Dynamic HTML Table and Summary (HTML/CSS) -> Interaction: Dropdowns to filter by account AND month. -> Justification: Breaks down complex cashbook data into digestible, filterable chunks, and now includes vital monthly reconciliation data, which is a core part of the board's manual workflow.
+        - Report Info: Budgeting need -> Goal: Compare -> Viz: Bar Chart (Chart.js) -> Interaction: Hover for budget vs. actual values -> Justification: Clearly visualizes performance against financial targets.
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #FDFBF8;
+            color: #3f3c3a;
+        }
+        .tab-active {
+            border-color: #D5A021;
+            color: #D5A021;
+            font-weight: 600;
+        }
+        .kpi-card {
+            background-color: #FFFFFF;
+            border-radius: 0.75rem;
+            padding: 1.5rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+            transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
+        }
+        .kpi-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.07), 0 4px 6px -2px rgba(0, 0, 0, 0.04);
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 450px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px;
+            max-height: 350px;
+        }
+        .flow-box {
+            border: 1px solid #E5E7EB;
+            border-radius: 0.5rem;
+            padding: 1rem;
+            text-align: center;
+            background-color: white;
+            box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05);
+            cursor: pointer;
+            transition: all 0.2s ease-in-out;
+        }
+        .flow-box.active, .flow-box:hover {
+            border-color: #D5A021;
+            transform: scale(1.05);
+            box-shadow: 0 4px 8px 0 rgba(0,0,0,0.1);
+        }
+        .flow-arrow {
+            position: relative;
+            width: 100%;
+            height: 2px;
+            background-color: #9CA3AF;
+        }
+        .flow-arrow::after {
+            content: '';
+            position: absolute;
+            right: -1px;
+            top: -5px;
+            border: solid #9CA3AF;
+            border-width: 0 2px 2px 0;
+            display: inline-block;
+            padding: 5px;
+            transform: rotate(-45deg);
+        }
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: rgba(0,0,0,0.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 50;
+        }
+        .modal-content {
+            background-color: white;
+            padding: 2rem;
+            border-radius: 0.5rem;
+            max-width: 500px;
+            width: 90%;
+        }
+    </style>
+</head>
+<body class="antialiased">
+    <div class="container mx-auto px-4 py-8">
+        <header class="text-center mb-8">
+            <h1 class="text-4xl font-bold text-gray-800">Labour Welfare Fund Board</h1>
+            <p class="text-lg text-gray-600 mt-2">Digital Financial Management System</p>
+        </header>
+
+        <nav class="flex justify-center border-b-2 border-gray-200 mb-8 space-x-4 md:space-x-8">
+            <button class="tab-btn py-4 px-2 md:px-6 text-sm md:text-base border-b-4 tab-active" data-tab="dashboard">Dashboard Overview</button>
+            <button class="tab-btn py-4 px-2 md:px-6 text-sm md:text-base border-b-4 border-transparent text-gray-500 hover:text-gray-700" data-tab="flow">Fund Flow</button>
+            <button class="tab-btn py-4 px-2 md:px-6 text-sm md:text-base border-b-4 border-transparent text-gray-500 hover:text-gray-700" data-tab="cashbook">Digital Cashbook</button>
+            <button class="tab-btn py-4 px-2 md:px-6 text-sm md:text-base border-b-4 border-transparent text-gray-500 hover:text-gray-700" data-tab="reports">Reports & Budget</button>
+        </nav>
+
+        <main id="content">
+            <div id="dashboard" class="tab-content">
+                <div class="text-center mb-8">
+                    <h2 class="text-2xl font-semibold text-gray-700">Financial Snapshot</h2>
+                    <p class="mt-2 text-gray-500">This section provides a high-level overview of the board's financial health. Hover over the charts to see detailed breakdowns of income and expenditure. Use the buttons to filter the data for different time periods.</p>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                    <div class="kpi-card text-center cursor-pointer" id="kpi-income-card">
+                        <h3 class="text-lg font-medium text-gray-500">Total Income</h3>
+                        <p class="text-4xl font-bold text-green-600 mt-2" id="kpi-income">₹1,25,40,000</p>
+                    </div>
+                    <div class="kpi-card text-center cursor-pointer" id="kpi-expenditure-card">
+                        <h3 class="text-lg font-medium text-gray-500">Total Expenditure</h3>
+                        <p class="text-4xl font-bold text-red-600 mt-2" id="kpi-expenditure">₹89,60,000</p>
+                    </div>
+                    <div class="kpi-card text-center cursor-pointer" id="kpi-balance-card">
+                        <h3 class="text-lg font-medium text-gray-500">Net Balance</h3>
+                        <p class="text-4xl font-bold text-blue-600 mt-2" id="kpi-balance">₹35,80,000</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    <div class="bg-white p-6 rounded-lg shadow-sm">
+                        <h3 class="text-xl font-semibold text-center mb-4">Income Sources</h3>
+                        <div class="chart-container">
+                            <canvas id="incomeChart"></canvas>
+                        </div>
+                    </div>
+                    <div class="bg-white p-6 rounded-lg shadow-sm">
+                        <h3 class="text-xl font-semibold text-center mb-4">Expenditure Breakdown</h3>
+                        <div class="chart-container">
+                            <canvas id="expenditureChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="flow" class="tab-content hidden">
+                 <div class="text-center mb-8">
+                    <h2 class="text-2xl font-semibold text-gray-700">Interactive Fund Flow</h2>
+                    <p class="mt-2 text-gray-500 max-w-3xl mx-auto">This diagram visualizes how money moves through the board's accounts. Click on any account box to view more details about its role and current status. This helps clarify the entire process from income collection to final disbursement.</p>
+                </div>
+                <div class="bg-white p-8 rounded-lg shadow-sm">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-8 items-center">
+                        <div class="space-y-4">
+                            <div class="flow-box" data-account="income-sources">
+                                <h4 class="font-bold">Income Sources</h4>
+                                <p class="text-sm text-gray-500">Contributions, Interest, Rent, etc.</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center justify-center">
+                             <div class="flow-arrow w-full hidden md:block"></div>
+                             <div class="flow-arrow w-px h-8 rotate-90 md:hidden"></div>
+                        </div>
+                        <div class="space-y-4">
+                            <div class="flow-box" data-account="collection-banks">
+                                <h4 class="font-bold">Collection Banks</h4>
+                                <p class="text-sm text-gray-500">HDFC & SIB via Payment Gateways</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex justify-center my-4">
+                        <div class="flow-arrow w-px h-12 rotate-90"></div>
+                    </div>
+                    <div class="flow-box w-full max-w-sm mx-auto" data-account="idbi-fund">
+                         <h4 class="font-bold">IDBI Bank - Fund Account</h4>
+                         <p class="text-sm text-gray-500">Main holding account</p>
+                    </div>
+                    <div class="flex justify-center my-4">
+                         <div class="flow-arrow w-px h-12 rotate-90"></div>
+                    </div>
+                    <div class="flex justify-center items-center">
+                        <div class="w-1/2 h-px bg-gray-400"></div>
+                        <div class="w-px h-8 bg-gray-400"></div>
+                        <div class="w-1/2 h-px bg-gray-400"></div>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mt-4">
+                        <div class="flex flex-col items-center">
+                            <div class="flow-arrow w-px h-8 rotate-90"></div>
+                            <div class="flow-box w-full max-w-xs" data-account="idbi-scheme">
+                                <h4 class="font-bold">IDBI Bank - Scheme Account</h4>
+                                <p class="text-sm text-gray-500">For Welfare Distribution</p>
+                            </div>
+                        </div>
+                         <div class="flex flex-col items-center">
+                            <div class="flow-arrow w-px h-8 rotate-90"></div>
+                            <div class="flow-box w-full max-w-xs" data-account="idbi-admin">
+                                <h4 class="font-bold">IDBI Bank - Admin Account</h4>
+                                <p class="text-sm text-gray-500">For Administrative Expenses</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="cashbook" class="tab-content hidden">
+                <div class="text-center mb-8">
+                    <h2 class="text-2xl font-semibold text-gray-700">Digital Cashbook</h2>
+                    <p class="mt-2 text-gray-500 max-w-3xl mx-auto">This section provides a detailed view of the main cashbook. Select an account and month to see all receipt and payment transactions, along with a monthly reconciliation report.</p>
+                </div>
+                <div class="bg-white p-6 rounded-lg shadow-sm">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                        <div class="flex flex-col">
+                            <label for="cashbook-account-selector" class="text-sm font-medium text-gray-700 mb-1">Select Account</label>
+                            <select id="cashbook-account-selector" class="border rounded-md px-3 py-2">
+                                <option value="idbi-fund">IDBI Fund</option>
+                                <option value="idbi-admin">IDBI Admin</option>
+                                <option value="idbi-scheme">IDBI Scheme</option>
+                                <option value="permanent-advance">Permanent Advance</option>
+                                <option value="treasury">Treasury Account</option>
+                                <option value="advertisement">Advertisement Account</option>
+                            </select>
+                        </div>
+                        <div class="flex flex-col">
+                             <label for="cashbook-month-selector" class="text-sm font-medium text-gray-700 mb-1">Select Month</label>
+                            <select id="cashbook-month-selector" class="border rounded-md px-3 py-2">
+                                <option value="Jul-2025">July 2025</option>
+                                <option value="Aug-2025">August 2025</option>
+                                <option value="Sep-2025" selected>September 2025</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                            <h4 class="text-lg font-semibold mb-2 text-green-700">Receipts</h4>
+                            <div class="overflow-x-auto border rounded-lg">
+                                <table class="min-w-full divide-y divide-gray-200">
+                                    <thead class="bg-gray-50"><tr><th class="px-4 py-2 text-left">Date</th><th class="px-4 py-2 text-left">Description</th><th class="px-4 py-2 text-right">Amount</th></tr></thead>
+                                    <tbody id="receipts-table" class="bg-white divide-y divide-gray-200"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                        <div>
+                            <h4 class="text-lg font-semibold mb-2 text-red-700">Payments</h4>
+                             <div class="overflow-x-auto border rounded-lg">
+                                <table class="min-w-full divide-y divide-gray-200">
+                                    <thead class="bg-gray-50"><tr><th class="px-4 py-2 text-left">Date</th><th class="px-4 py-2 text-left">Description</th><th class="px-4 py-2 text-right">Amount</th></tr></thead>
+                                    <tbody id="payments-table" class="bg-white divide-y divide-gray-200"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="reconciliation-summary" class="mt-6 p-4 bg-gray-50 rounded-lg border border-gray-200">
+                        <h4 class="text-xl font-semibold mb-3 text-gray-700">Monthly Reconciliation Summary</h4>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div class="flex justify-between items-center text-sm font-medium text-gray-600">
+                                <span>Opening Balance:</span>
+                                <span id="reco-opening" class="font-bold text-gray-800"></span>
+                            </div>
+                            <div class="flex justify-between items-center text-sm font-medium text-gray-600">
+                                <span>Total Receipts:</span>
+                                <span id="reco-receipts" class="font-bold text-green-600"></span>
+                            </div>
+                            <div class="flex justify-between items-center text-sm font-medium text-gray-600">
+                                <span>Total Payments:</span>
+                                <span id="reco-payments" class="font-bold text-red-600"></span>
+                            </div>
+                            <div class="flex justify-between items-center text-sm font-medium text-gray-600">
+                                <span>Closing Balance:</span>
+                                <span id="reco-closing" class="font-bold text-blue-600"></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div id="reports" class="tab-content hidden">
+                 <div class="text-center mb-8">
+                    <h2 class="text-2xl font-semibold text-gray-700">Reports & Budget Management</h2>
+                    <p class="mt-2 text-gray-500 max-w-3xl mx-auto">Generate financial reports and monitor the board's budget performance. The chart below compares the allocated budget with the actual expenditure for key administrative categories.</p>
+                </div>
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    <div class="bg-white p-6 rounded-lg shadow-sm">
+                        <h3 class="text-xl font-semibold mb-4">Generate Reports</h3>
+                        <div class="space-y-3">
+                            <button class="w-full bg-blue-600 text-white py-2 px-4 rounded-md hover:bg-blue-700 transition">Download Monthly Statement</button>
+                            <button class="w-full bg-blue-600 text-white py-2 px-4 rounded-md hover:bg-blue-700 transition">Download Annual Balance Sheet</button>
+                            <button class="w-full bg-gray-200 text-gray-800 py-2 px-4 rounded-md hover:bg-gray-300 transition">Export Contribution History (CSV)</button>
+                        </div>
+                    </div>
+                     <div class="bg-white p-6 rounded-lg shadow-sm">
+                        <h3 class="text-xl font-semibold text-center mb-4">Budget vs. Actuals (Admin)</h3>
+                        <div class="chart-container h-96">
+                            <canvas id="budgetChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <div id="flow-modal" class="modal-overlay hidden">
+        <div class="modal-content">
+            <h3 id="modal-title" class="text-2xl font-bold mb-4">Account Details</h3>
+            <p id="modal-description" class="text-gray-600 mb-4">Details about the selected account.</p>
+            <p class="text-lg font-semibold">Current Balance: <span id="modal-balance">₹0</span></p>
+            <div class="text-right mt-6">
+                 <button id="close-modal-btn" class="bg-gray-800 text-white py-2 px-6 rounded-md hover:bg-gray-900 transition">Close</button>
+            </div>
+        </div>
+    </div>
+    
+    <div id="income-details-modal" class="modal-overlay hidden">
+        <div class="modal-content">
+            <h3 class="text-2xl font-bold mb-4">Income Details</h3>
+            <div class="space-y-4">
+                <div>
+                    <h4 class="text-lg font-semibold mb-2">District Contributions</h4>
+                    <ul class="list-disc pl-5 space-y-1" id="district-contributions-list"></ul>
+                </div>
+                <div>
+                    <h4 class="text-lg font-semibold mb-2">Other Income Sources</h4>
+                    <p>Unpaid Amount: <span id="unpaid-amount"></span></p>
+                    <p>Rent Received: <span id="rent-amount"></span></p>
+                    <p>Holiday Home Receipts: <span id="holiday-home-amount"></span></p>
+                </div>
+            </div>
+            <div class="text-right mt-6">
+                 <button id="close-income-details-btn" class="bg-gray-800 text-white py-2 px-6 rounded-md hover:bg-gray-900 transition">Close</button>
+            </div>
+        </div>
+    </div>
+    
+    <div id="expenditure-details-modal" class="modal-overlay hidden">
+        <div class="modal-content">
+            <h3 class="text-2xl font-bold mb-4">Expenditure Breakdown</h3>
+            <div class="space-y-6">
+                <div>
+                    <h4 class="text-xl font-semibold mb-2">Administrative Expenditure</h4>
+                    <ul class="list-disc pl-5 space-y-1">
+                        <li>Salary: <span id="admin-salary"></span></li>
+                        <li>Other Expenses: <span id="admin-other"></span></li>
+                    </ul>
+                </div>
+                <div>
+                    <h4 class="text-xl font-semibold mb-2">Welfare Expenses</h4>
+                    <ul class="list-disc pl-5 space-y-1" id="welfare-expenses-list"></ul>
+                </div>
+            </div>
+            <div class="text-right mt-6">
+                 <button id="close-expenditure-details-btn" class="bg-gray-800 text-white py-2 px-6 rounded-md hover:bg-gray-900 transition">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="balance-details-modal" class="modal-overlay hidden">
+        <div class="modal-content">
+            <h3 class="text-2xl font-bold mb-4">Current Account Balances</h3>
+            <ul class="list-disc pl-5 space-y-2">
+                <li>HDFC Bank: <span id="balance-hdfc" class="font-medium"></span></li>
+                <li>South Indian Bank: <span id="balance-sib" class="font-medium"></span></li>
+                <li>IDBI Fund Account: <span id="balance-idbi-fund" class="font-medium"></span></li>
+                <li>IDBI Admin Account: <span id="balance-idbi-admin" class="font-medium"></span></li>
+                <li>IDBI Scheme Account: <span id="balance-idbi-scheme" class="font-medium"></span></li>
+            </ul>
+            <div class="text-right mt-6">
+                <button id="close-balance-details-btn" class="bg-gray-800 text-white py-2 px-6 rounded-md hover:bg-gray-900 transition">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const tabs = document.querySelectorAll('.tab-btn');
+            const contents = document.querySelectorAll('.tab-content');
+            
+            const flowBoxes = document.querySelectorAll('.flow-box');
+            const flowModal = document.getElementById('flow-modal');
+            const closeModalBtn = document.getElementById('close-modal-btn');
+            
+            const incomeCard = document.getElementById('kpi-income-card');
+            const incomeDetailsModal = document.getElementById('income-details-modal');
+            const closeIncomeDetailsBtn = document.getElementById('close-income-details-btn');
+
+            const expenditureCard = document.getElementById('kpi-expenditure-card');
+            const expenditureDetailsModal = document.getElementById('expenditure-details-modal');
+            const closeExpenditureDetailsBtn = document.getElementById('close-expenditure-details-btn');
+
+            const balanceCard = document.getElementById('kpi-balance-card');
+            const balanceDetailsModal = document.getElementById('balance-details-modal');
+            const closeBalanceDetailsBtn = document.getElementById('close-balance-details-btn');
+
+            const cashbookAccountSelector = document.getElementById('cashbook-account-selector');
+            const cashbookMonthSelector = document.getElementById('cashbook-month-selector');
+
+            let incomeChartInstance, expenditureChartInstance, budgetChartInstance;
+
+            const formatCurrency = (value) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(value);
+            
+            const mockData = {
+                kpis: {
+                    income: 12540000,
+                    expenditure: 8960000,
+                },
+                income: {
+                    labels: ["Labour Contribution", "Interest", "Revenue Recovery", "Rent", "Unpaid Amount"],
+                    data: [9500000, 1200000, 850000, 750000, 240000]
+                },
+                detailedIncome: {
+                    districts: [
+                        { name: "Thiruvananthapuram", amount: 2500000 },
+                        { name: "Kollam", amount: 1800000 },
+                        { name: "Alappuzha", amount: 1500000 },
+                        { name: "Pathanamthitta", amount: 1200000 },
+                        { name: "Kottayam", amount: 1000000 },
+                        { name: "Idukki", amount: 900000 },
+                    ],
+                    rent: 750000,
+                    unpaid: 240000,
+                    holidayHome: 500000,
+                },
+                expenditure: {
+                    labels: ["Welfare Distribution", "Administrative Expenses"],
+                    data: [6500000, 2460000]
+                },
+                detailedExpenditure: {
+                    administrative: {
+                        salary: 1500000,
+                        otherExpenses: 960000,
+                    },
+                    welfare: [
+                        { name: "ITI Stipend", amount: 300000 },
+                        { name: "Maternity Benefit", amount: 500000 },
+                        { name: "Marriage Benefit", amount: 1000000 },
+                        { name: "Med. Treatment", amount: 2500000 },
+                        { name: "Education Grant", amount: 2200000 }
+                    ]
+                },
+                detailedBalances: {
+                    hdfc: 1500000,
+                    sib: 800000,
+                    idbiFund: 700000,
+                    idbiAdmin: 400000,
+                    idbiScheme: 180000,
+                },
+                budget: {
+                    labels: ["Employee Salaries", "Board Expenses", "Office Rent", "Utilities"],
+                    budget: [1500000, 500000, 300000, 160000],
+                    actual: [1450000, 480000, 300000, 130000]
+                },
+                accounts: {
+                    'income-sources': { title: 'Income Sources', desc: 'All incoming funds are collected from these primary sources before being deposited into the collection bank accounts.', balance: 12540000 },
+                    'collection-banks': { title: 'Collection Banks', desc: 'HDFC and South Indian Bank accounts receive funds through integrated payment gateways like CC Avenue and Razorpay.', balance: 12540000 },
+                    'idbi-fund': { title: 'IDBI Fund Account', desc: 'This is the central holding account where all funds are consolidated before being allocated for specific purposes.', balance: 3580000 },
+                    'idbi-scheme': { title: 'IDBI Scheme Account', desc: 'Funds transferred here are exclusively for disbursing welfare benefits to the subscribed labours.', balance: 1200000 },
+                    'idbi-admin': { title: 'IDBI Admin Account', desc: 'This account holds funds allocated for all administrative expenses, including salaries, rent, and other operational costs.', balance: 800000 },
+                },
+                cashbook: {
+                    'idbi-fund': {
+                        'Sep-2025': {
+                            receipts: [ {d:'01-Sep-25', de:'Transfer from HDFC', a:5000000}, {d:'05-Sep-25', de:'Transfer from SIB', a:3000000} ],
+                            payments: [ {d:'06-Sep-25', de:'Transfer to Scheme Acct', a:4000000}, {d:'06-Sep-25', de:'Transfer to Admin Acct', a:1500000} ],
+                            reconciliation: { opening: 700000, totalReceipts: 8000000, totalPayments: 5500000, closing: 3200000 }
+                        },
+                        'Aug-2025': {
+                            receipts: [ {d:'01-Aug-25', de:'Transfer from HDFC', a:4500000}, {d:'15-Aug-25', de:'Interest Received', a:1200000} ],
+                            payments: [ {d:'10-Aug-25', de:'Transfer to Scheme Acct', a:3000000}, {d:'20-Aug-25', de:'Transfer to Admin Acct', a:1000000} ],
+                            reconciliation: { opening: 750000, totalReceipts: 5700000, totalPayments: 4000000, closing: 2450000 }
+                        },
+                        'Jul-2025': {
+                            receipts: [ {d:'05-Jul-25', de:'Transfer from SIB', a:2500000}, {d:'20-Jul-25', de:'Transfer from HDFC', a:3000000} ],
+                            payments: [ {d:'10-Jul-25', de:'Transfer to Admin Acct', a:800000}, {d:'25-Jul-25', de:'Transfer to Scheme Acct', a:2000000} ],
+                            reconciliation: { opening: 500000, totalReceipts: 5500000, totalPayments: 2800000, closing: 3200000 }
+                        }
+                    },
+                    'idbi-admin': {
+                        'Sep-2025': {
+                            receipts: [ {d:'06-Sep-25', de:'From Fund Acct', a:1500000} ],
+                            payments: [ {d:'07-Sep-25', de:'Salaries - August', a:1100000}, {d:'10-Sep-25', de:'Office Rent', a:250000} ],
+                            reconciliation: { opening: 400000, totalReceipts: 1500000, totalPayments: 1350000, closing: 550000 }
+                        },
+                         'Aug-2025': {
+                             receipts: [ {d:'20-Aug-25', de:'From Fund Acct', a:1000000} ],
+                             payments: [ {d:'25-Aug-25', de:'Utility Bills', a:150000} ],
+                             reconciliation: { opening: 350000, totalReceipts: 1000000, totalPayments: 150000, closing: 1200000 }
+                         },
+                         'Jul-2025': {
+                             receipts: [ {d:'10-Jul-25', de:'From Fund Acct', a:800000} ],
+                             payments: [ {d:'15-Jul-25', de:'Advertisement Fee', a:200000} ],
+                             reconciliation: { opening: 200000, totalReceipts: 800000, totalPayments: 200000, closing: 800000 }
+                         }
+                    },
+                    'idbi-scheme': {
+                        'Sep-2025': {
+                            receipts: [ {d:'06-Sep-25', de:'From Fund Acct', a:4000000} ],
+                            payments: [ {d:'09-Sep-25', de:'Welfare Claim #1023', a:50000}, {d:'11-Sep-25', de:'Welfare Claim #1024', a:75000} ],
+                            reconciliation: { opening: 180000, totalReceipts: 4000000, totalPayments: 125000, closing: 4055000 }
+                        },
+                        'Aug-2025': {
+                            receipts: [ {d:'15-Aug-25', de:'From Fund Acct', a:1200000} ],
+                            payments: [ {d:'20-Aug-25', de:'Marriage Benefit Claim', a:300000} ],
+                            reconciliation: { opening: 100000, totalReceipts: 1200000, totalPayments: 300000, closing: 1000000 }
+                        },
+                        'Jul-2025': {
+                            receipts: [ {d:'25-Jul-25', de:'From Fund Acct', a:2000000} ],
+                            payments: [ {d:'28-Jul-25', de:'Med. Treatment Claim', a:500000} ],
+                            reconciliation: { opening: 50000, totalReceipts: 2000000, totalPayments: 500000, closing: 1550000 }
+                        }
+                    },
+                     'permanent-advance': {
+                         'Sep-2025': { receipts: [], payments: [], reconciliation: { opening: 0, totalReceipts: 0, totalPayments: 0, closing: 0 } },
+                         'Aug-2025': { receipts: [], payments: [], reconciliation: { opening: 0, totalReceipts: 0, totalPayments: 0, closing: 0 } },
+                         'Jul-2025': { receipts: [], payments: [], reconciliation: { opening: 0, totalReceipts: 0, totalPayments: 0, closing: 0 } }
+                     },
+                     'treasury': {
+                         'Sep-2025': { receipts: [], payments: [], reconciliation: { opening: 0, totalReceipts: 0, totalPayments: 0, closing: 0 } },
+                         'Aug-2025': { receipts: [], payments: [], reconciliation: { opening: 0, totalReceipts: 0, totalPayments: 0, closing: 0 } },
+                         'Jul-2025': { receipts: [], payments: [], reconciliation: { opening: 0, totalReceipts: 0, totalPayments: 0, closing: 0 } }
+                     },
+                     'advertisement': {
+                         'Sep-2025': { receipts: [], payments: [], reconciliation: { opening: 0, totalReceipts: 0, totalPayments: 0, closing: 0 } },
+                         'Aug-2025': { receipts: [], payments: [], reconciliation: { opening: 0, totalReceipts: 0, totalPayments: 0, closing: 0 } },
+                         'Jul-2025': { receipts: [], payments: [], reconciliation: { opening: 0, totalReceipts: 0, totalPayments: 0, closing: 0 } }
+                     }
+                }
+            };
+            
+            function updateKPIs() {
+                document.getElementById('kpi-income').textContent = formatCurrency(mockData.kpis.income);
+                document.getElementById('kpi-expenditure').textContent = formatCurrency(mockData.kpis.expenditure);
+                document.getElementById('kpi-balance').textContent = formatCurrency(mockData.kpis.income - mockData.kpis.expenditure);
+            }
+            
+            const chartOptions = {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: 'bottom', labels: { boxWidth: 12, padding: 20 } },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                let label = context.label || '';
+                                if (label) { label += ': '; }
+                                if (context.parsed !== null) { label += formatCurrency(context.parsed); }
+                                return label;
+                            }
+                        }
+                    }
+                }
+            };
+
+            function createIncomeChart() {
+                const ctx = document.getElementById('incomeChart').getContext('2d');
+                if(incomeChartInstance) incomeChartInstance.destroy();
+                incomeChartInstance = new Chart(ctx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: mockData.income.labels,
+                        datasets: [{
+                            data: mockData.income.data,
+                            backgroundColor: ['#34D399', '#60A5FA', '#FBBF24', '#F87171', '#A78BFA'],
+                            borderColor: '#FDFBF8',
+                            borderWidth: 4
+                        }]
+                    },
+                    options: chartOptions
+                });
+            }
+
+            function createExpenditureChart() {
+                const ctx = document.getElementById('expenditureChart').getContext('2d');
+                 if(expenditureChartInstance) expenditureChartInstance.destroy();
+                expenditureChartInstance = new Chart(ctx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: mockData.expenditure.labels,
+                        datasets: [{
+                            data: mockData.expenditure.data,
+                            backgroundColor: ['#F472B6', '#818CF8'],
+                            borderColor: '#FDFBF8',
+                            borderWidth: 4
+                        }]
+                    },
+                    options: chartOptions
+                });
+            }
+            
+            function createBudgetChart() {
+                const ctx = document.getElementById('budgetChart').getContext('2d');
+                if(budgetChartInstance) budgetChartInstance.destroy();
+                budgetChartInstance = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: mockData.budget.labels,
+                        datasets: [
+                            {
+                                label: 'Budget',
+                                data: mockData.budget.budget,
+                                backgroundColor: 'rgba(96, 165, 250, 0.6)',
+                                borderColor: 'rgba(96, 165, 250, 1)',
+                                borderWidth: 1
+                            },
+                            {
+                                label: 'Actual',
+                                data: mockData.budget.actual,
+                                backgroundColor: 'rgba(52, 211, 153, 0.6)',
+                                borderColor: 'rgba(52, 211, 153, 1)',
+                                borderWidth: 1
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                         plugins: {
+                            legend: { position: 'top' },
+                            tooltip: {
+                                callbacks: {
+                                    label: function(context) {
+                                        return `${context.dataset.label}: ${formatCurrency(context.raw)}`;
+                                    }
+                                }
+                            }
+                        },
+                        scales: {
+                            y: { ticks: { callback: value => formatCurrency(value) } }
+                        }
+                    }
+                });
+            }
+
+            function switchTab(tabId) {
+                contents.forEach(content => content.classList.add('hidden'));
+                tabs.forEach(tab => tab.classList.remove('tab-active'));
+                document.getElementById(tabId).classList.remove('hidden');
+                document.querySelector(`[data-tab=${tabId}]`).classList.add('tab-active');
+                
+                if (tabId === 'dashboard') {
+                    createIncomeChart();
+                    createExpenditureChart();
+                } else if (tabId === 'reports') {
+                    createBudgetChart();
+                } else if (tabId === 'cashbook') {
+                    updateCashbook();
+                }
+            }
+
+            tabs.forEach(tab => {
+                tab.addEventListener('click', () => switchTab(tab.dataset.tab));
+            });
+            
+            function openFlowModal(accountId) {
+                const account = mockData.accounts[accountId];
+                if (account) {
+                    document.getElementById('modal-title').textContent = account.title;
+                    document.getElementById('modal-description').textContent = account.desc;
+                    document.getElementById('modal-balance').textContent = formatCurrency(account.balance);
+                    flowModal.classList.remove('hidden');
+                }
+            }
+            
+            flowBoxes.forEach(box => {
+                box.addEventListener('click', () => {
+                    flowBoxes.forEach(b => b.classList.remove('active'));
+                    box.classList.add('active');
+                    openFlowModal(box.dataset.account);
+                });
+            });
+
+            closeModalBtn.addEventListener('click', () => flowModal.classList.add('hidden'));
+            flowModal.addEventListener('click', (e) => {
+                 if(e.target === flowModal) flowModal.classList.add('hidden');
+            });
+
+            function openIncomeDetailsModal() {
+                const districtList = document.getElementById('district-contributions-list');
+                districtList.innerHTML = '';
+                mockData.detailedIncome.districts.forEach(d => {
+                    const li = document.createElement('li');
+                    li.innerHTML = `<span class="font-medium">${d.name}:</span> ${formatCurrency(d.amount)}`;
+                    districtList.appendChild(li);
+                });
+                document.getElementById('unpaid-amount').textContent = formatCurrency(mockData.detailedIncome.unpaid);
+                document.getElementById('rent-amount').textContent = formatCurrency(mockData.detailedIncome.rent);
+                document.getElementById('holiday-home-amount').textContent = formatCurrency(mockData.detailedIncome.holidayHome);
+                
+                incomeDetailsModal.classList.remove('hidden');
+            }
+
+            incomeCard.addEventListener('click', openIncomeDetailsModal);
+            
+            closeIncomeDetailsBtn.addEventListener('click', () => incomeDetailsModal.classList.add('hidden'));
+            incomeDetailsModal.addEventListener('click', (e) => {
+                if(e.target === incomeDetailsModal) incomeDetailsModal.classList.add('hidden');
+            });
+            
+            function openExpenditureDetailsModal() {
+                document.getElementById('admin-salary').textContent = formatCurrency(mockData.detailedExpenditure.administrative.salary);
+                document.getElementById('admin-other').textContent = formatCurrency(mockData.detailedExpenditure.administrative.otherExpenses);
+
+                const welfareList = document.getElementById('welfare-expenses-list');
+                welfareList.innerHTML = '';
+                
+                const sortedWelfare = mockData.detailedExpenditure.welfare.sort((a, b) => a.amount - b.amount);
+                
+                sortedWelfare.forEach(item => {
+                    const li = document.createElement('li');
+                    li.innerHTML = `<span class="font-medium">${item.name}:</span> ${formatCurrency(item.amount)}`;
+                    welfareList.appendChild(li);
+                });
+                
+                expenditureDetailsModal.classList.remove('hidden');
+            }
+            
+            expenditureCard.addEventListener('click', openExpenditureDetailsModal);
+
+            closeExpenditureDetailsBtn.addEventListener('click', () => expenditureDetailsModal.classList.add('hidden'));
+            expenditureDetailsModal.addEventListener('click', (e) => {
+                if(e.target === expenditureDetailsModal) expenditureDetailsModal.classList.add('hidden');
+            });
+
+            function openBalanceDetailsModal() {
+                document.getElementById('balance-hdfc').textContent = formatCurrency(mockData.detailedBalances.hdfc);
+                document.getElementById('balance-sib').textContent = formatCurrency(mockData.detailedBalances.sib);
+                document.getElementById('balance-idbi-fund').textContent = formatCurrency(mockData.detailedBalances.idbiFund);
+                document.getElementById('balance-idbi-admin').textContent = formatCurrency(mockData.detailedBalances.idbiAdmin);
+                document.getElementById('balance-idbi-scheme').textContent = formatCurrency(mockData.detailedBalances.idbiScheme);
+                balanceDetailsModal.classList.remove('hidden');
+            }
+
+            balanceCard.addEventListener('click', openBalanceDetailsModal);
+
+            closeBalanceDetailsBtn.addEventListener('click', () => balanceDetailsModal.classList.add('hidden'));
+            balanceDetailsModal.addEventListener('click', (e) => {
+                if(e.target === balanceDetailsModal) balanceDetailsModal.classList.add('hidden');
+            });
+
+
+            function updateCashbook() {
+                const selectedAccount = cashbookAccountSelector.value;
+                const selectedMonth = cashbookMonthSelector.value;
+                const data = mockData.cashbook[selectedAccount][selectedMonth];
+                
+                const receiptsTable = document.getElementById('receipts-table');
+                const paymentsTable = document.getElementById('payments-table');
+                
+                receiptsTable.innerHTML = '';
+                paymentsTable.innerHTML = '';
+
+                if(data.receipts.length > 0) {
+                    data.receipts.forEach(item => {
+                        receiptsTable.innerHTML += `<tr class="text-sm">
+                            <td class="px-4 py-2">${item.d}</td>
+                            <td class="px-4 py-2">${item.de}</td>
+                            <td class="px-4 py-2 text-right text-green-600 font-medium">${formatCurrency(item.a)}</td>
+                        </tr>`;
+                    });
+                } else {
+                    receiptsTable.innerHTML = `<tr><td colspan="3" class="text-center py-4 text-gray-500">No receipt entries.</td></tr>`;
+                }
+
+                if(data.payments.length > 0) {
+                    data.payments.forEach(item => {
+                        paymentsTable.innerHTML += `<tr class="text-sm">
+                            <td class="px-4 py-2">${item.d}</td>
+                            <td class="px-4 py-2">${item.de}</td>
+                            <td class="px-4 py-2 text-right text-red-600 font-medium">${formatCurrency(item.a)}</td>
+                        </tr>`;
+                    });
+                } else {
+                    paymentsTable.innerHTML = `<tr><td colspan="3" class="text-center py-4 text-gray-500">No payment entries.</td></tr>`;
+                }
+
+                const reco = data.reconciliation;
+                document.getElementById('reco-opening').textContent = formatCurrency(reco.opening);
+                document.getElementById('reco-receipts').textContent = formatCurrency(reco.totalReceipts);
+                document.getElementById('reco-payments').textContent = formatCurrency(reco.totalPayments);
+                document.getElementById('reco-closing').textContent = formatCurrency(reco.closing);
+            }
+
+            cashbookAccountSelector.addEventListener('change', updateCashbook);
+            cashbookMonthSelector.addEventListener('change', updateCashbook);
+            
+            updateKPIs();
+            createIncomeChart();
+            createExpenditureChart();
+            updateCashbook();
+        });
+    </script>
+</body>
+</html>
